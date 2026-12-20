@@ -587,6 +587,10 @@ extension SchemaValidation on Schema {
         ),
       );
     }
+    assert(
+      !_value.containsKey(Keys.enum_) || _value[Keys.enum_] is Iterable,
+      "The '${Keys.enum_}' property must be a list.",
+    );
     if (_value case {Keys.enum_: final Iterable<Object?> enumValues}
         when !enumValues.any(
           (value) => const DeepCollectionEquality().equals(data, value),

@@ -2547,6 +2547,14 @@ void main() {
             ),
             (
               {
+                'type': 'integer',
+                'enum': [1],
+              },
+              1.0,
+              2.0,
+            ),
+            (
+              {
                 'type': 'number',
                 'enum': [1.5],
               },
@@ -2560,6 +2568,16 @@ void main() {
               },
               true,
               false,
+            ),
+            (
+              {
+                'type': 'array',
+                'enum': [
+                  [1, 2],
+                ],
+              },
+              [1, 2],
+              [2, 1],
             ),
             (
               {
@@ -2600,14 +2618,15 @@ void main() {
 
     test('enum compares objects and arrays structurally', () {
       final schema = Schema.fromMap(
-        jsonDecode('{"enum": [{"a": [1, null]}, [1, 2]]}')
+        jsonDecode('{"enum": [{"a": [1, null], "b": 2}, [1, 2]]}')
             as Map<String, Object?>,
       );
-      expectFailuresMatch(schema, jsonDecode('{"a": [1, null]}'), []);
+      expectFailuresMatch(schema, jsonDecode('{"b": 2, "a": [1, null]}'), []);
       expectFailuresMatch(schema, jsonDecode('[1, 2]'), []);
       for (final other in [
         {
           'a': [null, 1],
+          'b': 2,
         },
         [2, 1],
         <Object?>[],
@@ -2649,6 +2668,61 @@ void main() {
           path: const [],
         ),
       ]);
+      expectFailuresMatch(schema, null, [
+        ValidationError(ValidationErrorType.typeMismatch, path: const []),
+      ]);
+    });
+
+    test('null enum accepts null and rejects other types', () {
+      final schema = Schema.fromMap({
+        'type': 'null',
+        'enum': [null],
+      });
+      expectFailuresMatch(schema, null, []);
+      expectFailuresMatch(schema, 'a', [
+        ValidationError(ValidationErrorType.typeMismatch, path: const []),
+        ValidationError(
+          ValidationErrorType.enumValueNotAllowed,
+          path: const [],
+        ),
+      ]);
+    });
+
+    test('empty enum rejects every value', () {
+      final schema = Schema.fromMap({'enum': <Object?>[]});
+      for (final data in [
+        'a',
+        1,
+        true,
+        null,
+        <Object?>[],
+        <String, Object?>{},
+      ]) {
+        expectFailuresMatch(schema, data, [
+          ValidationError(
+            ValidationErrorType.enumValueNotAllowed,
+            path: const [],
+          ),
+        ], reason: '$data should not match an empty enum');
+      }
+    });
+
+    test('enum that is not a list fails an assert', () {
+      for (final schema in [
+        {'enum': 'a'},
+        {'enum': null},
+        {'type': 'string', 'enum': 'a'},
+        {
+          'type': 'integer',
+          'enum': {'a': 1},
+        },
+      ]) {
+        expect(
+          () => Schema.fromMap(schema).validate('a'),
+          throwsA(isA<AssertionError>()),
+          reason: '$schema',
+        );
+      }
     });
 
     group('Complex scenarios and interactions', () {
